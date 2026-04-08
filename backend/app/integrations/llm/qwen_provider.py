@@ -1,0 +1,33 @@
+from app.core.config import settings
+from app.integrations.llm.base import BaseLLMProvider
+from app.integrations.llm.openai_compatible_client import OpenAICompatibleClient
+from app.integrations.llm.prompt_builder import build_script_generation_messages
+from app.integrations.llm.response_parser import extract_text_content, parse_script_candidates
+from app.schemas.company import CompanyProfile
+from app.schemas.script_generation import GenerateCandidatesRequest, ScriptCandidate
+
+
+class QwenProvider(BaseLLMProvider):
+    provider_name = "qwen"
+
+    def __init__(self) -> None:
+        self._client = OpenAICompatibleClient(
+            base_url=settings.qwen_base_url,
+            api_key=settings.qwen_api_key,
+            timeout_seconds=settings.llm_timeout_seconds,
+        )
+
+    def generate_script_candidates(
+        self,
+        payload: GenerateCandidatesRequest,
+        company_profile: CompanyProfile,
+    ) -> list[ScriptCandidate]:
+        response = self._client.create_chat_completion(
+            model=settings.qwen_model,
+            messages=build_script_generation_messages(payload, company_profile),
+            extra_body={
+                "response_format": {"type": "json_object"},
+            },
+        )
+        content = extract_text_content(response["choices"][0]["message"]["content"])
+        return parse_script_candidates(content)
